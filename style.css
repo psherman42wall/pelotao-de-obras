@@ -1,0 +1,56 @@
+/* Paleta de Cores Suaves: Vermelho, Amarelo e Cinza */
+:root {
+    --bg-main: #f4f5f7;        /* Cinza bem claro para o fundo geral */
+    --card-bg: #ffffff;        /* Branco para os cartões */
+    --text-main: #333333;      /* Cinza escuro para textos (boa leitura) */
+    
+    --primary-red: #d9534f;    /* Vermelho suave (tom terracota/tijolo) */
+    --hover-red: #c9302c;      /* Vermelho um pouco mais escuro para hover */
+    
+    --primary-yellow: #f0ad4e; /* Amarelo suave (tomMostarda/areia) */
+    --hover-yellow: #ec971f;   /* Amarelo mais escuro para hover */
+    
+    --neutral-gray: #e2e8f0;   /* Cinza médio para bordas e separadores */
+    --dark-gray: #4a5568;      /* Cinza chumbo para cabeçalhos secundários */
+}
+
+body {
+    background-color: var(--bg-main);
+    color: var(--text-main);
+}
+
+/* Estilização personalizada para o Menu Superior em Tons de Cinza Chumbo com detalhes em Vermelho */
+header {
+    background-color: #2d3748; /* Cinza chumbo elegante */
+    border-bottom: 3px solid var(--primary-red);
+}
+
+/* Botões do Menu */
+header nav button {
+    transition: color 0.2s ease;
+}
+header nav button:hover {
+    color: var(--primary-yellow);
+}
+
+/* Botão de Solicitação do Google Forms (Usando o amarelo suave ou vermelho suave) */
+.btn-solicitar {
+    background-color: var(--primary-yellow);
+    color: #ffffff;
+    transition: background-color 0.2s;
+}
+.btn-solicitar:hover {
+    background-color: var(--hover-yellow);
+}
+
+/* Estilo dos Cartões e Tabelas */
+.card-personalizado {
+    background-color: var(--card-bg);
+    border-top: 4px solid var(--primary-red);
+}
+
+/* Tabelas */
+table th {
+    background-color: #2d3748 !important;
+    color: #ffffff;
+}

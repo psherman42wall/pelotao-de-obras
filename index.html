@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel - Pelotão de Obras</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-gray-100 font-sans">
+
+    <!-- MENU SUPERIOR -->
+    <header class="bg-gray-800 text-white shadow-md border-b-4 border-red-500">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <h1 class="text-xl font-bold tracking-wide">PELOTÃO DE OBRAS</h1>
+            <nav class="hidden md:flex space-x-4 items-center text-sm">
+                <button onclick="mudarAba('principal')" class="hover:text-amber-400 font-medium transition">Principal</button>
+                <button onclick="mudarAba('missoes')" class="hover:text-amber-400 font-medium transition">Missões</button>
+                <button onclick="mudarAba('finalizadas')" class="hover:text-amber-400 font-medium transition">Finalizadas</button>
+                <button onclick="mudarAba('materiais')" class="hover:text-amber-400 font-medium transition">Materiais e Cautelas</button>
+                <button onclick="mudarAba('militares')" class="hover:text-amber-400 font-medium transition">Militares</button>
+                <button onclick="mudarAba('diario')" class="hover:text-amber-400 font-medium transition">Calendário Diário</button>
+                
+                <button id="menu-aba-adm" onclick="mudarAba('adm')" class="hidden bg-red-600 hover:bg-red-700 text-white px-2.5 py-1 rounded text-xs font-bold transition shadow">
+                    ⚙️ ADM <span id="contador-pendencias-adm" class="bg-yellow-400 text-black px-1.5 rounded-full ml-1">0</span>
+                </button>
+                
+                <div id="area-login-topo" class="ml-2 border-l pl-3 border-gray-600 flex items-center space-x-2">
+                    <button onclick="abrirModalLogin()" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded text-xs font-bold transition shadow">🔑 Entrar</button>
+                    <button onclick="abrirModalCadastroMilitar()" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1.5 rounded text-xs font-bold transition shadow">📝 Cadastre-se</button>
+                </div>
+            </nav>
+        </div>
+    </header>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="container mx-auto px-4 py-6">
+
+        <!-- ABA 1: PRINCIPAL (COM PRIORIDADES E INFORME DO DIA) -->
+        <section id="aba-principal" class="space-y-6">
+            <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-amber-500 space-y-4">
+                <div class="flex justify-between items-center border-b pb-3">
+                    <h2 class="text-xl font-bold text-gray-800">🎯 Quadro de Prioridades do Momento</h2>
+                    <button onclick="abrirModalAdicionarPrioridade()" class="bg-amber-500 text-white px-3 py-2 rounded text-xs font-bold shadow">+ Adicionar Prioridade</button>
+                </div>
+                <div id="painel-prioridades-lista" class="space-y-3">
+                    <p class="text-gray-500 text-sm">Nenhuma prioridade definida.</p>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-gray-800 space-y-4">
+                <div class="flex justify-between items-center border-b pb-3">
+                    <h2 class="text-lg font-bold text-gray-800">📢 Informe Operacional de Hoje (Tarefas Diárias)</h2>
+                    <span id="data-informe-hoje" class="text-xs bg-gray-200 text-gray-800 font-semibold px-3 py-1 rounded-full">-</span>
+                </div>
+                <div id="informe-diario-principal" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <p class="text-gray-500 text-sm">Nenhum registro diário para hoje.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ABA 2: MISSÕES (COM FILTROS POR ESPECIALIDADE) -->
+        <section id="aba-missoes" class="hidden space-y-6">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center border-b pb-4 gap-4">
+                <h2 class="text-2xl font-bold text-gray-800">Detalhamento de Missões por Especialidade</h2>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="filtrarPorArea('todos')" id="filtro-todos" class="bg-gray-800 text-white px-3 py-1.5 rounded text-xs font-bold">Todas</button>
+                    <button onclick="filtrarPorArea('elétrica')" id="filtro-eletrica" class="bg-gray-200 text-gray-700 px-3 py-1.5 rounded text-xs font-bold hover:bg-gray-300">⚡ Elétrica</button>
+                    <button onclick="filtrarPorArea('hidráulica')" id="filtro-hidraulica" class="bg-gray-200 text-gray-700 px-3 py-1.5 rounded text-xs font-bold hover:bg-gray-300">💧 Hidráulica</button>
+                    <button onclick="filtrarPorArea('alvenaria')" id="filtro-alvenaria" class="bg-gray-200 text-gray-700 px-3 py-1.5 rounded text-xs font-bold hover:bg-gray-300">🧱 Alvenaria</button>
+                    <button onclick="filtrarPorArea('pintura')" id="filtro-pintura" class="bg-gray-200 text-gray-700 px-3 py-1.5 rounded text-xs font-bold hover:bg-gray-300">🎨 Pintura</button>
+                    <button onclick="filtrarPorArea('carpintaria')" id="filtro-carpintaria" class="bg-gray-200 text-gray-700 px-3 py-1.5 rounded text-xs font-bold hover:bg-gray-300">🪚 Carpintaria</button>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow-md overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-800 text-white text-xs">
+                            <th class="p-3">Solicitante</th>
+                            <th class="p-3">Local / Descrição</th>
+                            <th class="p-3">Serviço / Obs</th>
+                            <th class="p-3">Status</th>
+                            <th class="p-3">Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabela-missoes">
+                        <tr><td colspan="5" class="p-4 text-center text-gray-500 text-sm">Carregando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ABA 3: FINALIZADAS -->
+        <section id="aba-finalizadas" class="hidden space-y-6">
+            <h2 class="text-2xl font-bold text-gray-800 border-b pb-2">Histórico de Missões Finalizadas</h2>
+            <div class="bg-white rounded-lg shadow-md overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-700 text-white text-xs"><th class="p-3">Solicitante</th><th class="p-3">Local / Descrição</th><th class="p-3">Serviço</th><th class="p-3">Status</th></tr>
+                    </thead>
+                    <tbody id="tabela-missões-finalizadas">
+                        <tr><td colspan="4" class="p-4 text-center text-gray-500 text-sm">Nenhuma finalizada.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ABA 4: MATERIAIS, EMPENHOS E CAUTELAS -->
+        <section id="aba-materiais" class="hidden space-y-6">
+            <div class="flex justify-between items-center border-b pb-2">
+                <h2 class="text-2xl font-bold text-gray-800">Controle de Materiais, Empenhos e Cautelas</h2>
+                <div class="space-x-2">
+                    <button onclick="abrirModalNovaCautela()" class="bg-amber-500 text-white px-3 py-2 rounded text-xs font-bold">+ Nova Cautela</button>
+                    <button onclick="abrirModalAdicionarItemMaterial()" class="bg-gray-800 text-white px-3 py-2 rounded text-xs font-bold">+ Adicionar Material/Empenho</button>
+                </div>
+            </div>
+            <div class="flex space-x-2 border-b pb-3">
+                <button onclick="mudarSubAbaMateriais('cautela')" id="subtab-cautela" class="bg-gray-800 text-white px-4 py-2 rounded text-xs font-bold">Livro de Cautela</button>
+                <button onclick="mudarSubAbaMateriais('empenhos')" id="subtab-empenhos" class="bg-gray-200 text-gray-700 px-4 py-2 rounded text-xs font-bold">Empenhos</button>
+                <button onclick="mudarSubAbaMateriais('consumo')" id="subtab-consumo" class="bg-gray-200 text-gray-700 px-4 py-2 rounded text-xs font-bold">Consumo</button>
+                <button onclick="mudarSubAbaMateriais('permanentes')" id="subtab-permanentes" class="bg-gray-200 text-gray-700 px-4 py-2 rounded text-xs font-bold">Permanentes</button>
+            </div>
+            <div id="subconteudo-cautela" class="space-y-4">
+                <div class="bg-white rounded-lg shadow-md overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead><tr class="bg-gray-800 text-white text-xs"><th class="p-3">Data</th><th class="p-3">Militar</th><th class="p-3">Material</th><th class="p-3">Destino</th><th class="p-3">Descautela</th><th class="p-3">Ação</th></tr></thead>
+                        <tbody id="tabela-livro-cautela"><tr><td colspan="6" class="p-4 text-center text-gray-500 text-sm">Nenhuma cautela.</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+            <div id="subconteudo-empenhos" class="hidden space-y-4"><div class="bg-white rounded-lg shadow-md overflow-x-auto"><table class="w-full text-left border-collapse"><thead><tr class="bg-gray-800 text-white text-xs"><th class="p-3">Empresa</th><th class="p-3">Contato</th><th class="p-3">NC</th><th class="p-3">Situação</th><th class="p-3">Ação</th></tr></thead><tbody id="tabela-empenhos"><tr><td colspan="5" class="p-4 text-center text-gray-500 text-sm">Nenhum empenho.</td></tr></tbody></table></div></div>
+            <div id="subconteudo-consumo" class="hidden space-y-4"><div class="bg-white rounded-lg shadow-md overflow-x-auto"><table class="w-full text-left border-collapse"><thead><tr class="bg-gray-800 text-white text-xs"><th class="p-3">Material</th><th class="p-3">Qtd</th><th class="p-3">Ação</th></tr></thead><tbody id="tabela-consumo"><tr><td colspan="3" class="p-4 text-center text-gray-500 text-sm">Nenhum material.</td></tr></tbody></table></div></div>
+            <div id="subconteudo-permanentes" class="hidden space-y-4"><div class="bg-white rounded-lg shadow-md overflow-x-auto"><table class="w-full text-left border-collapse"><thead><tr class="bg-gray-800 text-white text-xs"><th class="p-3">Material</th><th class="p-3">Qtd</th><th class="p-3">Status</th><th class="p-3">Ação</th></tr></thead><tbody id="tabela-permanentes"><tr><td colspan="4" class="p-4 text-center text-gray-500 text-sm">Nenhum permanente.</td></tr></tbody></table></div></div>
+        </section>
+
+        <!-- ABA 5: MILITARES (COM O EFETIVO COMPLETO) -->
+        <section id="aba-militares" class="hidden space-y-6">
+            <h2 class="text-2xl font-bold text-gray-800 border-b pb-2">Efetivo do Pelotão de Obras</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="bg-white p-5 rounded-lg shadow-md border-t-4 border-gray-700">
+                    <h3 class="font-bold mb-3 border-b pb-2">Sargentos</h3>
+                    <ul class="space-y-2 text-sm"><li>Sgt Paulo Sérgio (ADM)</li></ul>
+                </div>
+                <div class="bg-white p-5 rounded-lg shadow-md border-t-4 border-red-500">
+                    <h3 class="font-bold mb-3 border-b pb-2">Cabos</h3>
+                    <ul class="space-y-2 text-sm"><li>Cb Do Nascimento</li><li>Cb Manoel</li><li>Cb Santos Barbosa</li><li>Cb Gabriel</li><li>Cb Beserra</li><li>Cb Anthony</li><li>Cb Lima Silva</li></ul>
+                </div>
+                <div class="bg-white p-5 rounded-lg shadow-md border-t-4 border-amber-500">
+                    <h3 class="font-bold mb-3 border-b pb-2">Soldados / Alunos</h3>
+                    <ul class="space-y-2 text-sm">
+                        <li>Sd Farias</li><li>Sd França</li><li>Sd Lima</li><li>Sd Augusto</li><li>Sd Grecco</li><li>Sd Carlos</li><li>Sd Linyck</li><li>Sd Neres</li><li>Sd Barbalho</li><li>Sd Assis</li><li>Sd Matheus Ferreira</li><li>Sd Neto</li>
+                        <li>Al Gonçalves</li><li>Al Maia</li><li>Al Dornelas</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- ABA 6: CALENDÁRIO DIÁRIO -->
+        <section id="aba-diario" class="hidden space-y-6">
+            <div class="flex justify-between items-center border-b pb-2">
+                <h2 class="text-2xl font-bold text-gray-800">Calendário de Ocupação Diária</h2>
+                <button onclick="abrirModalAdicionarRelato()" class="bg-amber-500 text-white px-3 py-2 rounded text-xs font-bold">+ Registrar Serviço</button>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="bg-white p-5 rounded-lg shadow-md space-y-4 border-t-4 border-amber-500">
+                    <h3 class="font-bold text-gray-800 text-base">Selecionar Data</h3>
+                    <input type="date" id="filtro-data-diario" onchange="carregarRelatorioDiario()" class="w-full p-2 border rounded text-sm"/>
+                    <div class="border-t pt-4"><p class="text-sm text-gray-700">Serviços no mês: <strong id="total-mes" class="text-amber-600">0</strong></p></div>
+                </div>
+                <div class="lg:col-span-2 bg-white p-5 rounded-lg shadow-md space-y-4 border-t-4 border-gray-800">
+                    <h3 class="font-bold text-gray-800 text-base border-b pb-2">Relatório do Dia: <span id="titulo-data-selecionada" class="text-amber-600">-</span></h3>
+                    <div id="conteudo-relatorio-diario" class="space-y-4"><p class="text-gray-500 text-sm">Selecione uma data.</p></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ABA 7: PAINEL ADM -->
+        <section id="aba-adm" class="hidden space-y-6">
+            <h2 class="text-2xl font-bold text-gray-800 border-b pb-2">Painel de Controle do Administrador</h2>
+            <div class="bg-white p-6 rounded-lg shadow-md space-y-4 border-t-4 border-amber-500">
+                <h3 class="font-bold text-gray-700 text-lg">🔔 Solicitações de Alteração / Edição dos Militares</h3>
+                <div id="tabela-solicitacoes-edicao" class="space-y-3"><p class="text-gray-500 text-sm">Nenhuma solicitação pendente.</p></div>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-md space-y-4 border-t-4 border-red-500">
+                <h3 class="font-bold text-gray-700 text-lg">Solicitações de Acesso Pendentes</h3>
+                <div id="tabela-solicitacoes-adm" class="space-y-3"><p class="text-gray-500 text-sm">Nenhuma solicitação.</p></div>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-md space-y-4 border-t-4 border-gray-800">
+                <div class="flex justify-between items-center border-b pb-3">
+                    <h3 class="font-bold text-gray-700 text-lg">📋 Tiragem de Falta e Emprego do Efetivo</h3>
+                    <input type="date" id="data-tiragem-falta" onchange="carregarTiragemFalta()" class="p-1.5 border rounded text-sm bg-gray-50"/>
+                </div>
+                <div class="bg-white rounded-lg shadow-md overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-800 text-white text-xs">
+                                <th class="p-3">Militar</th>
+                                <th class="p-3">Presença / Status</th>
+                                <th class="p-3">Local / Onde Está</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabela-tiragem-falta">
+                            <tr><td colspan="3" class="p-4 text-center text-gray-500 text-sm">Selecione uma data.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>
