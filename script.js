@@ -1,80 +1,99 @@
-// URLs das suas duas APIs (Batalhão e Vila Militar)
+/// --- CONFIGURAÇÃO FIREBASE (Tempo Real) ---
+const firebaseConfig = {
+    apiKey: "AIzaSyC69UKO5qYloTf4YUFbIGZFijA1F5FqyVc",
+    authDomain: "pelotao-de-obras.firebaseapp.com",
+    databaseURL: "https://pelotao-de-obras-default-rtdb.firebaseio.com", // Link do banco adicionado
+    projectId: "pelotao-de-obras",
+    storageBucket: "pelotao-de-obras.firebasestorage.app",
+    messagingSenderId: "1073583860434",
+    appId: "1:1073583860434:web:2d9701da47c54278d35b0b"
+};
+
+// Inicializa o Firebase
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// --- APIs DO GOOGLE SHEETS (Para as Missões) ---
 const URL_API_BATALHAO = "https://script.google.com/macros/s/AKfycbyx93YJ6wk0x4-jJ_xNySFdwAqC2lQ9abBmATFFNB1ecnvkKXcdFhtoFSHTTvPjInln/exec";
 const URL_API_VILA = "https://script.google.com/macros/s/AKfycbxYxf98kH0LYkqb5s8DuelN5YKNTIgyxJDpz_UdYNKVsHoYlBigISNvbF0tOgbbRBo-Ug/exec";
 
+// --- VARIÁVEIS GLOBAIS ---
 let usuarioLogado = JSON.parse(localStorage.getItem('po_usuario')) || null;
-let cadastrosPendentes = JSON.parse(localStorage.getItem('po_cadastros')) || [];
-let relatoriosDiarios = JSON.parse(localStorage.getItem('po_relatorios')) || [];
-let livroCautelas = JSON.parse(localStorage.getItem('po_cautelas')) || [];
-
-let listaEmpenhos = JSON.parse(localStorage.getItem('po_empenhos')) || [];
-let listaConsumo = JSON.parse(localStorage.getItem('po_consumo')) || [];
-let listaPermanentes = JSON.parse(localStorage.getItem('po_permanentes')) || [];
-
-let statusMissoes = JSON.parse(localStorage.getItem('po_status_missoes')) || {}; 
-let painelPrioridades = JSON.parse(localStorage.getItem('po_prioridades')) || []; 
-let solicitacoesEdicao = JSON.parse(localStorage.getItem('po_solicitacoes_edicao')) || [];
-let tiragemFaltas = JSON.parse(localStorage.getItem('po_tiragem_faltas')) || {}; 
-
 let listaGlobalMissoes = [];
 let especialidadeAtual = 'todos';
 
+// Variáveis que agora vêm da nuvem
+let cadastrosPendentes = [];
+let relatoriosDiarios = [];
+let livroCautelas = [];
+let listaEmpenhos = [];
+let listaConsumo = [];
+let listaPermanentes = [];
+let statusMissoes = {};
+let painelPrioridades = [];
+let solicitacoesEdicao = [];
+let tiragemFaltas = {};
+
+// --- LISTA DO PELOTÃO ---
 const EFETIVO_PELOTAO = [
-    "Sgt Paulo Sérgio",
-    "Cb Do Nascimento", "Cb Manoel", "Cb Santos Barbosa", "Cb Gabriel", "Cb Beserra", "Cb Anthony", "Cb Lima Silva",
+    "Sgt Paulo Sérgio", "Cb Do Nascimento", "Cb Manoel", "Cb Santos Barbosa", "Cb Gabriel", "Cb Beserra", "Cb Anthony", "Cb Lima Silva",
     "Sd Farias", "Sd França", "Sd Lima", "Sd Augusto", "Sd Grecco", "Sd Carlos", "Sd Linyck", "Sd Neres", "Sd Barbalho", "Sd Assis", "Sd Matheus Ferreira", "Sd Neto",
     "Al Gonçalves", "Al Maia", "Al Dornelas"
 ];
 
+// Função auxiliar para evitar erro de array do Firebase
+function objToArray(obj) {
+    return obj ? (Array.isArray(obj) ? obj : Object.values(obj)) : [];
+}
+
+// --- ESCUTADORES DA NUVEM (Ao vivo) ---
+db.ref('cadastrosPendentes').on('value', snap => { cadastrosPendentes = objToArray(snap.val()); atualizarTopoLogin(); carregarPainelAdm(); });
+db.ref('relatoriosDiarios').on('value', snap => { relatoriosDiarios = objToArray(snap.val()); carregarRelatorioDiario(); carregarInformeDiarioPrincipal(); });
+db.ref('livroCautelas').on('value', snap => { livroCautelas = objToArray(snap.val()); carregarLivroCautelas(); });
+db.ref('listaEmpenhos').on('value', snap => { listaEmpenhos = objToArray(snap.val()); carregarEmpenhos(); });
+db.ref('listaConsumo').on('value', snap => { listaConsumo = objToArray(snap.val()); carregarConsumo(); });
+db.ref('listaPermanentes').on('value', snap => { listaPermanentes = objToArray(snap.val()); carregarPermanentes(); });
+db.ref('statusMissoes').on('value', snap => { statusMissoes = snap.val() || {}; renderizarTabelaMissoes(); renderizarMissoesFinalizadas(); carregarQuadroPrioridades(); });
+db.ref('painelPrioridades').on('value', snap => { painelPrioridades = objToArray(snap.val()); carregarQuadroPrioridades(); });
+db.ref('solicitacoesEdicao').on('value', snap => { solicitacoesEdicao = objToArray(snap.val()); atualizarTopoLogin(); carregarPainelAdm(); });
+db.ref('tiragemFaltas').on('value', snap => { tiragemFaltas = snap.val() || {}; carregarTiragemFalta(); });
+
+// --- NAVEGAÇÃO ---
 function mudarAba(abaId) {
-    const secoes = document.querySelectorAll('main > section');
-    secoes.forEach(secao => secao.classList.add('hidden'));
-    const abaAtiva = document.getElementById(`aba-${abaId}`);
-    if (abaAtiva) {
-        abaAtiva.classList.remove('hidden');
-        if (abaId === 'principal') { carregarMissoes(); carregarInformeDiarioPrincipal(); carregarQuadroPrioridades(); }
-        if (abaId === 'missoes') carregarMissoes();
-        if (abaId === 'finalizadas') renderizarMissoesFinalizadas();
-        if (abaId === 'diario') iniciarCalendarioDiario();
-        if (abaId === 'materiais') { carregarLivroCautelas(); carregarEmpenhos(); carregarConsumo(); carregarPermanentes(); }
-        if (abaId === 'adm') { carregarPainelAdm(); iniciarTiragemFalta(); }
-    }
+    document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+    document.getElementById(`aba-${abaId}`).classList.remove('hidden');
+    if (abaId === 'principal') { carregarMissoes(); carregarInformeDiarioPrincipal(); carregarQuadroPrioridades(); }
+    if (abaId === 'missoes') carregarMissoes();
+    if (abaId === 'finalizadas') renderizarMissoesFinalizadas();
+    if (abaId === 'diario') iniciarCalendarioDiario();
+    if (abaId === 'materiais') { carregarLivroCautelas(); carregarEmpenhos(); carregarConsumo(); carregarPermanentes(); }
+    if (abaId === 'adm') { carregarPainelAdm(); iniciarTiragemFalta(); }
 }
 
 function mudarSubAbaMateriais(sub) {
     ['cautela', 'empenhos', 'consumo', 'permanentes'].forEach(s => {
-        let conteudo = document.getElementById(`subconteudo-${s}`);
-        let botao = document.getElementById(`subtab-${s}`);
-        if (conteudo) conteudo.classList.add('hidden');
-        if (botao) botao.className = "bg-gray-200 text-gray-700 px-4 py-2 rounded text-xs font-bold hover:bg-gray-300";
+        document.getElementById(`subconteudo-${s}`)?.classList.add('hidden');
+        document.getElementById(`subtab-${s}`)?.classList.replace('bg-gray-800', 'bg-gray-200');
+        document.getElementById(`subtab-${s}`)?.classList.replace('text-white', 'text-gray-700');
     });
     document.getElementById(`subconteudo-${sub}`).classList.remove('hidden');
-    document.getElementById(`subtab-${sub}`).className = "bg-gray-800 text-white px-4 py-2 rounded text-xs font-bold shadow";
+    document.getElementById(`subtab-${sub}`).className = "bg-gray-800 text-white px-4 py-2 rounded text-xs font-bold shadow whitespace-nowrap";
 }
 
+// --- LOGIN ---
 function atualizarTopoLogin() {
     let area = document.getElementById('area-login-topo');
     let menuAdm = document.getElementById('menu-aba-adm');
     let badgePend = document.getElementById('contador-pendencias-adm');
     if (!area) return;
 
-    let totalPend = cadastrosPendentes.filter(m => m.status === 'pendente').length + solicitacoesEdicao.length;
-    if(badgePend) badgePend.innerText = totalPend;
+    if(badgePend) badgePend.innerText = cadastrosPendentes.filter(m => m.status === 'pendente').length + solicitacoesEdicao.length;
 
     if (usuarioLogado) {
-        area.innerHTML = `
-            <div class="flex items-center space-x-2">
-                <span class="text-xs text-amber-300 font-semibold">👤 ${usuarioLogado.nome}</span>
-                <button onclick="fazerLogout()" class="bg-red-600 text-white px-2 py-1 rounded text-xs font-bold">Sair</button>
-            </div>
-        `;
-        if (usuarioLogado.perfil === 'admin' && menuAdm) menuAdm.classList.remove('hidden');
-        else if (menuAdm) menuAdm.classList.add('hidden');
+        area.innerHTML = `<span class="text-xs text-amber-300 font-semibold">👤 ${usuarioLogado.nome}</span><button onclick="fazerLogout()" class="bg-red-600 text-white px-2 py-1 rounded text-xs font-bold">Sair</button>`;
+        if (menuAdm) menuAdm.classList.toggle('hidden', usuarioLogado.perfil !== 'admin');
     } else {
-        area.innerHTML = `
-            <button onclick="abrirModalLogin()" class="bg-amber-500 text-white px-3 py-1.5 rounded text-xs font-bold shadow">🔑 Entrar</button>
-            <button onclick="abrirModalCadastroMilitar()" class="bg-gray-700 text-white px-3 py-1.5 rounded text-xs font-bold shadow">📝 Cadastre-se</button>
-        `;
+        area.innerHTML = `<button onclick="abrirModalLogin()" class="bg-amber-500 text-white px-3 py-1.5 rounded text-xs font-bold shadow">🔑 Entrar</button><button onclick="abrirModalCadastroMilitar()" class="bg-gray-700 text-white px-3 py-1.5 rounded text-xs font-bold shadow">📝 Cadastre-se</button>`;
         if (menuAdm) menuAdm.classList.add('hidden');
     }
 }
@@ -84,12 +103,11 @@ function abrirModalLogin() {
         <div id="modal-login" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
             <div class="bg-white rounded-lg max-w-sm w-full p-6 shadow-xl space-y-4 border-t-4 border-amber-500 relative">
                 <button onclick="document.getElementById('modal-login').remove()" class="absolute top-3 right-3 text-gray-400 font-bold text-xl">&times;</button>
-                <h3 class="text-lg font-bold text-gray-800">Entrar no Sistema</h3>
+                <h3 class="text-lg font-bold">Entrar no Sistema</h3>
                 <input type="text" id="login-nome" placeholder="Nome / Posto de Guerra" class="w-full p-2 border rounded text-sm"/>
                 <input type="password" id="login-senha" placeholder="Senha" class="w-full p-2 border rounded text-sm"/>
                 <label class="flex items-center space-x-2 text-xs text-gray-600 cursor-pointer">
-                    <input type="checkbox" id="login-manter" class="rounded text-amber-600"/>
-                    <span>Manter-me conectado</span>
+                    <input type="checkbox" id="login-manter" class="rounded text-amber-600"/><span>Manter-me conectado</span>
                 </label>
                 <button onclick="executarLogin()" class="bg-amber-500 text-white px-4 py-2 rounded text-xs font-bold w-full">Entrar</button>
             </div>
@@ -130,7 +148,6 @@ function fazerLogout() {
     usuarioLogado = null;
     localStorage.removeItem('po_usuario');
     atualizarTopoLogin();
-    alert("Você saiu.");
     mudarAba('principal');
 }
 
@@ -156,36 +173,31 @@ function salvarCadastro() {
     let senha = document.getElementById('cad-senha').value.trim();
     if (!nome || !senha) { alert("Preencha tudo."); return; }
     cadastrosPendentes.push({ id: Date.now(), posto, nome, senha, perfil: "soldado", status: "pendente" });
-    localStorage.setItem('po_cadastros', JSON.stringify(cadastrosPendentes));
-    alert("Enviado!");
+    db.ref('cadastrosPendentes').set(cadastrosPendentes);
+    alert("Enviado para o ADM!");
     document.getElementById('modal-cad-mil').remove();
 }
 
+// --- ADM E APROVAÇÕES ---
 function solicitarAlteracaoAoAdm(tipo, dadosNovos, descricaoAcao) {
-    if (!usuarioLogado) { alert("Faça login para realizar ações."); abrirModalLogin(); return; }
+    if (!usuarioLogado) { alert("Faça login."); return; }
     if (usuarioLogado.perfil === 'admin') {
         executarAcaoDireta(tipo, dadosNovos);
-        alert("Ação realizada com sucesso!");
+        alert("Feito!");
         return;
     }
     solicitacoesEdicao.push({ id: Date.now(), militar: usuarioLogado.nome, descricao: descricaoAcao, tipo: tipo, dados: dadosNovos, data: new Date().toLocaleDateString('pt-BR') });
-    localStorage.setItem('po_solicitacoes_edicao', JSON.stringify(solicitacoesEdicao));
-    atualizarTopoLogin();
-    alert("📝 Solicitação enviada para aprovação do Sgt Paulo Sérgio (ADM).");
+    db.ref('solicitacoesEdicao').set(solicitacoesEdicao);
+    alert("📝 Enviado para aprovação do ADM.");
 }
 
 function carregarPainelAdm() {
     let containerAdm = document.getElementById('tabela-solicitacoes-adm');
     let containerEdicao = document.getElementById('tabela-solicitacoes-edicao');
-    if (!containerAdm) return;
+    if (!containerAdm || !usuarioLogado || usuarioLogado.perfil !== 'admin') return;
 
-    if (!usuarioLogado || usuarioLogado.perfil !== 'admin') {
-        containerAdm.innerHTML = '<p class="text-red-500 text-sm">Restrito ao ADM.</p>';
-        return;
-    }
-
-    let pendentes = cadastrosPendentes.filter(m => m.status === "pendente");
-    containerAdm.innerHTML = pendentes.length === 0 ? '<p class="text-gray-500 text-sm">Nenhuma solicitação de acesso.</p>' : pendentes.map(m => `
+    let pend = cadastrosPendentes.filter(m => m.status === "pendente");
+    containerAdm.innerHTML = pend.length === 0 ? '<p class="text-gray-500 text-sm">Nenhuma solicitação.</p>' : pend.map(m => `
         <div class="flex justify-between items-center bg-gray-50 p-3 rounded border">
             <span>${m.posto} ${m.nome}</span>
             <div class="space-x-2">
@@ -196,12 +208,12 @@ function carregarPainelAdm() {
         </div>
     `).join('');
 
-    containerEdicao.innerHTML = solicitacoesEdicao.length === 0 ? '<p class="text-gray-500 text-sm">Nenhuma solicitação de alteração pendente.</p>' : solicitacoesEdicao.map(s => `
+    containerEdicao.innerHTML = solicitacoesEdicao.length === 0 ? '<p class="text-gray-500 text-sm">Nenhuma pendência.</p>' : solicitacoesEdicao.map(s => `
         <div class="flex justify-between items-center bg-amber-50 p-3 rounded border border-amber-200 text-sm">
             <div><strong>${s.militar}</strong> solicitou: <span>${s.descricao}</span><span class="text-xs text-gray-400 block">${s.data}</span></div>
             <div class="space-x-2">
-                <button onclick="aprovarEdicao(${s.id})" class="bg-green-600 text-white px-3 py-1 rounded text-xs font-bold">Aprovar</button>
-                <button onclick="rejeitarEdicao(${s.id})" class="bg-red-600 text-white px-3 py-1 rounded text-xs font-bold">Recusar</button>
+                <button onclick="aprovarEdicao(${s.id})" class="bg-green-600 text-white px-3 py-1 rounded text-xs">Aprovar</button>
+                <button onclick="rejeitarEdicao(${s.id})" class="bg-red-600 text-white px-3 py-1 rounded text-xs">Recusar</button>
             </div>
         </div>
     `).join('');
@@ -212,50 +224,41 @@ function aprovarEdicao(id) {
     if (s) {
         executarAcaoDireta(s.tipo, s.dados);
         solicitacoesEdicao = solicitacoesEdicao.filter(item => item.id !== id);
-        localStorage.setItem('po_solicitacoes_edicao', JSON.stringify(solicitacoesEdicao));
-        atualizarTopoLogin();
-        carregarPainelAdm();
-        alert("Aprovado e aplicado!");
+        db.ref('solicitacoesEdicao').set(solicitacoesEdicao);
     }
 }
 
 function rejeitarEdicao(id) {
     solicitacoesEdicao = solicitacoesEdicao.filter(item => item.id !== id);
-    localStorage.setItem('po_solicitacoes_edicao', JSON.stringify(solicitacoesEdicao));
-    atualizarTopoLogin();
-    carregarPainelAdm();
-    alert("Recusado.");
+    db.ref('solicitacoesEdicao').set(solicitacoesEdicao);
 }
 
 function aprovarCadastro(id, perfil) {
     let m = cadastrosPendentes.find(item => item.id === id);
-    if (m) { m.status = "aprovado"; m.perfil = perfil; localStorage.setItem('po_cadastros', JSON.stringify(cadastrosPendentes)); carregarPainelAdm(); }
+    if (m) { m.status = "aprovado"; m.perfil = perfil; db.ref('cadastrosPendentes').set(cadastrosPendentes); }
 }
+
 function rejeitarCadastro(id) {
     cadastrosPendentes = cadastrosPendentes.filter(item => item.id !== id);
-    localStorage.setItem('po_cadastros', JSON.stringify(cadastrosPendentes));
-    carregarPainelAdm();
+    db.ref('cadastrosPendentes').set(cadastrosPendentes);
 }
 
 function executarAcaoDireta(tipo, dados) {
     if (tipo === 'cautela_baixa') {
         let c = livroCautelas.find(item => item.id === dados.id);
         if (c) c.dataDescautela = dados.data;
-        localStorage.setItem('po_cautelas', JSON.stringify(livroCautelas));
-        carregarLivroCautelas();
+        db.ref('livroCautelas').set(livroCautelas);
     } else if (tipo === 'consumo_alt') {
         let mat = listaConsumo.find(item => item.id === dados.id);
         if (mat) mat.qtd += dados.valor;
-        localStorage.setItem('po_consumo', JSON.stringify(listaConsumo));
-        carregarConsumo();
+        db.ref('listaConsumo').set(listaConsumo);
     } else if (tipo === 'missao_status') {
         statusMissoes[dados.rowIndex] = { status: dados.status, observacao: dados.obs };
-        localStorage.setItem('po_status_missoes', JSON.stringify(statusMissoes));
-        renderizarTabelaMissoes();
-        carregarQuadroPrioridades();
+        db.ref('statusMissoes').set(statusMissoes);
     }
 }
 
+// --- TIRAGEM DE FALTAS ---
 function iniciarTiragemFalta() {
     let inputData = document.getElementById('data-tiragem-falta');
     if (inputData && !inputData.value) inputData.value = new Date().toISOString().split('T')[0];
@@ -272,7 +275,7 @@ function carregarTiragemFalta() {
         let dadosMil = tiragemFaltas[data][militar] || { status: 'Presente', local: 'Expediente / Pelotão' };
         return `
             <tr class="border-b hover:bg-gray-50 text-sm">
-                <td class="p-3 font-medium text-gray-800">${militar}</td>
+                <td class="p-3 font-medium">${militar}</td>
                 <td class="p-3"><select onchange="salvarTiragemFalta('${data}', '${militar}', 'status', this.value)" class="p-1 border rounded text-xs"><option ${dadosMil.status === 'Presente' ? 'selected' : ''}>Presente</option><option ${dadosMil.status === 'Falta' ? 'selected' : ''}>Falta</option><option ${dadosMil.status === 'Dispensa' ? 'selected' : ''}>Dispensa</option><option ${dadosMil.status === 'Serviço' ? 'selected' : ''}>Serviço</option></select></td>
                 <td class="p-3"><input type="text" value="${dadosMil.local}" onchange="salvarTiragemFalta('${data}', '${militar}', 'local', this.value)" class="w-full p-1 border rounded text-xs"/></td>
             </tr>
@@ -284,39 +287,26 @@ function salvarTiragemFalta(data, militar, campo, valor) {
     if (!tiragemFaltas[data]) tiragemFaltas[data] = {};
     if (!tiragemFaltas[data][militar]) tiragemFaltas[data][militar] = { status: 'Presente', local: 'Expediente / Pelotão' };
     tiragemFaltas[data][militar][campo] = valor;
-    localStorage.setItem('po_tiragem_faltas', JSON.stringify(tiragemFaltas));
+    db.ref('tiragemFaltas').set(tiragemFaltas);
 }
 
-// --- MISSÕES UNIFICADAS E FILTROS POR ÁREA ---
+// --- MISSÕES GOOGLE SHEETS ---
 async function carregarMissoes() {
     atualizarTopoLogin();
     try {
         let [resB, resV] = await Promise.all([fetch(URL_API_BATALHAO), fetch(URL_API_VILA)]);
         let d1 = await resB.json();
         let d2 = await resV.json();
-
-        // Mapeia e ajusta os dados do Batalhão
         let missBatalhao = (d1 || []).map(m => ({ ...m, origemSistema: 'batalhao' }));
-
-        // Mapeia os dados da Vila Militar e define um local padrão caso venha vazio ou undefined
         let missVila = (d2 || []).map(m => {
-            let localOriginal = m['Local para realização do serviço'] || m['Local'] || '';
-            if (!localOriginal || localOriginal === 'undefined') {
-                localOriginal = 'Serviço na Vila Militar (PNR)';
-            }
-            return {
-                ...m,
-                'Local para realização do serviço': localOriginal,
-                origemSistema: 'vila'
-            };
+            let loc = m['Local para realização do serviço'] || m['Local'] || '';
+            if (!loc || loc === 'undefined') loc = 'Serviço na Vila Militar (PNR)';
+            return { ...m, 'Local para realização do serviço': loc, origemSistema: 'vila' };
         });
-
         listaGlobalMissoes = [...missBatalhao, ...missVila];
         renderizarTabelaMissoes();
         carregarQuadroPrioridades();
-    } catch (e) { 
-        console.error("Erro ao carregar missões:", e); 
-    }
+    } catch (e) { console.error(e); }
 }
 
 function filtrarPorArea(especialidade) {
@@ -332,12 +322,8 @@ function renderizarTabelaMissoes() {
     let tabela = document.getElementById('tabela-missoes');
     if (!tabela) return;
     tabela.innerHTML = '';
-    
     let ativas = listaGlobalMissoes.filter(m => (statusMissoes[m.rowIndex]?.status || 'Solicitada') !== 'Finalizada');
-    if (especialidadeAtual !== 'todos') {
-        ativas = ativas.filter(m => (m['Qual tipo de serviço?'] || '').toLowerCase().includes(especialidadeAtual));
-    }
-
+    if (especialidadeAtual !== 'todos') ativas = ativas.filter(m => (m['Qual tipo de serviço?'] || '').toLowerCase().includes(especialidadeAtual));
     if (ativas.length === 0) { tabela.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-500 text-sm">Nenhuma missão ativa.</td></tr>'; return; }
 
     ativas.forEach(m => {
@@ -345,7 +331,7 @@ function renderizarTabelaMissoes() {
         let posto = "", nomeGuerra = "";
         for (let chave in m) {
             let cl = chave.toLowerCase();
-            if (cl.includes('posto') || cl.includes('graduação') || cl.includes('graduacao')) posto = m[chave] || "";
+            if (cl.includes('posto') || cl.includes('graduação')) posto = m[chave] || "";
             if (cl.includes('nome') || cl.includes('guerra')) nomeGuerra = m[chave] || "";
         }
         let solicitante = `${posto} ${nomeGuerra}`.trim() || m['Quem solicitou'] || "Não informado";
@@ -353,8 +339,8 @@ function renderizarTabelaMissoes() {
         tabela.innerHTML += `
             <tr class="border-b hover:bg-gray-50 text-sm">
                 <td class="p-3 font-medium">${solicitante}</td>
-                <td class="p-3 text-gray-700"><strong>${m['Local para realização do serviço']}</strong><br><span class="text-xs text-gray-500">${m['Descreva de forma sucinta o serviço ou material necessário']}</span></td>
-                <td class="p-3 text-gray-600">${m['Qual tipo de serviço?']}<br>${st.observacao ? `<span class="text-xs text-amber-600 italic">Obs: ${st.observacao}</span>` : ''}</td>
+                <td class="p-3"><strong>${m['Local para realização do serviço']}</strong><br><span class="text-xs text-gray-500">${m['Descreva de forma sucinta o serviço ou material necessário']}</span></td>
+                <td class="p-3">${m['Qual tipo de serviço?']}<br>${st.observacao ? `<span class="text-xs text-amber-600 italic">Obs: ${st.observacao}</span>` : ''}</td>
                 <td class="p-3"><span class="bg-yellow-100 text-yellow-800 px-2 py-1 rounded text-xs font-semibold">${st.status}</span></td>
                 <td class="p-3"><button onclick="abrirModalGerenciarMissao(${m.rowIndex})" class="bg-gray-800 text-white px-3 py-1 rounded text-xs">Gerenciar</button></td>
             </tr>
@@ -363,7 +349,7 @@ function renderizarTabelaMissoes() {
 }
 
 function abrirModalGerenciarMissao(rowIndex) {
-    if (!usuarioLogado) { alert("Faça login."); abrirModalLogin(); return; }
+    if (!usuarioLogado) { alert("Faça login."); return; }
     let atual = statusMissoes[rowIndex] || { status: 'Solicitada', observacao: '' };
     let modalHtml = `
         <div id="modal-gerenciar" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
@@ -393,7 +379,7 @@ function renderizarMissoesFinalizadas() {
     `).join('');
 }
 
-// --- QUADRO DE PRIORIDADES E CALENDÁRIO DIÁRIO ---
+// --- PRIORIDADES E RELATÓRIOS DIÁRIOS ---
 function carregarQuadroPrioridades() {
     let container = document.getElementById('painel-prioridades-lista');
     if (!container) return;
@@ -419,7 +405,7 @@ function abrirModalAdicionarPrioridade() {
             <div class="bg-white rounded-lg max-w-md w-full p-6 shadow-xl space-y-4 border-t-4 border-amber-500 relative">
                 <button onclick="document.getElementById('modal-add-prio').remove()" class="absolute top-3 right-3 text-gray-400 font-bold text-xl">&times;</button>
                 <select id="select-prio-row" class="w-full p-2 border rounded text-sm bg-gray-50">${opcoesHtml}</select>
-                <button onclick="painelPrioridades.push(parseInt(document.getElementById('select-prio-row').value)); localStorage.setItem('po_prioridades', JSON.stringify(painelPrioridades)); document.getElementById('modal-add-prio').remove(); carregarQuadroPrioridades();" class="bg-amber-500 text-white px-4 py-2 rounded text-xs font-bold w-full">Adicionar</button>
+                <button onclick="painelPrioridades.push(parseInt(document.getElementById('select-prio-row').value)); db.ref('painelPrioridades').set(painelPrioridades); document.getElementById('modal-add-prio').remove();" class="bg-amber-500 text-white px-4 py-2 rounded text-xs font-bold w-full">Adicionar</button>
             </div>
         </div>
     `;
@@ -428,8 +414,7 @@ function abrirModalAdicionarPrioridade() {
 
 function removerPrioridade(rowIndex) {
     painelPrioridades = painelPrioridades.filter(id => id !== rowIndex);
-    localStorage.setItem('po_prioridades', JSON.stringify(painelPrioridades));
-    carregarQuadroPrioridades();
+    db.ref('painelPrioridades').set(painelPrioridades);
 }
 
 function iniciarCalendarioDiario() {
@@ -473,10 +458,7 @@ function abrirModalAdicionarRelato() {
                 <input type="text" id="rel-local" placeholder="Local da Execução" class="w-full p-2 border rounded text-sm"/>
                 <textarea id="rel-obs" rows="2" class="w-full p-2 border rounded text-sm" placeholder="Observação..."></textarea>
                 <input type="file" id="rel-foto" accept="image/*" class="w-full p-2 border rounded text-xs"/>
-                <div class="flex justify-end space-x-2 pt-3 border-t">
-                    <button onclick="document.getElementById('modal-relato').remove()" class="bg-gray-300 px-3 py-2 rounded text-xs">Cancelar</button>
-                    <button onclick="salvarRelatorioDiario()" class="bg-amber-500 text-white px-4 py-2 rounded text-xs font-bold">Salvar</button>
-                </div>
+                <button onclick="salvarRelatorioDiario()" class="bg-amber-500 text-white px-4 py-2 rounded text-xs font-bold w-full">Salvar</button>
             </div>
         </div>
     `;
@@ -499,20 +481,16 @@ function salvarRelatorioDiario() {
         let reader = new FileReader();
         reader.onload = function(e) {
             relatoriosDiarios.push({ data, militares, tipo, local, observacao, militarResp: usuarioLogado.nome, horario, foto: e.target.result });
-            localStorage.setItem('po_relatorios', JSON.stringify(relatoriosDiarios));
+            db.ref('relatoriosDiarios').set(relatoriosDiarios);
             document.getElementById('modal-relato').remove();
-            carregarRelatorioDiario();
-            carregarInformeDiarioPrincipal();
-            alert("Salvo!");
+            alert("Salvo na nuvem!");
         };
         reader.readAsDataURL(inputFoto.files[0]);
     } else {
         relatoriosDiarios.push({ data, militares, tipo, local, observacao, militarResp: usuarioLogado.nome, horario, foto: null });
-        localStorage.setItem('po_relatorios', JSON.stringify(relatoriosDiarios));
+        db.ref('relatoriosDiarios').set(relatoriosDiarios);
         document.getElementById('modal-relato').remove();
-        carregarRelatorioDiario();
-        carregarInformeDiarioPrincipal();
-        alert("Salvo!");
+        alert("Salvo na nuvem!");
     }
 }
 
@@ -525,10 +503,7 @@ function carregarInformeDiarioPrincipal() {
     if(spanData) spanData.innerText = "Hoje: " + hoje.split('-').reverse().join('/');
     let registrosHoje = relatoriosDiarios.filter(r => r.data === hoje);
 
-    if (registrosHoje.length === 0) {
-        container.innerHTML = '<p class="text-gray-500 text-sm italic col-span-2">Nenhum serviço registrado hoje.</p>';
-        return;
-    }
+    if (registrosHoje.length === 0) { container.innerHTML = '<p class="text-gray-500 text-sm italic col-span-2">Nenhum serviço registrado hoje.</p>'; return; }
 
     container.innerHTML = registrosHoje.map(r => `
         <div class="bg-gray-50 p-4 rounded-lg border space-y-2 shadow-sm">
@@ -540,7 +515,7 @@ function carregarInformeDiarioPrincipal() {
     `).join('');
 }
 
-// --- LIVRO DE CAUTELA E ESTOQUE ---
+// --- MATERIAIS, EMPENHOS E CAUTELAS ---
 function carregarLivroCautelas() {
     let tabela = document.getElementById('tabela-livro-cautela');
     if (!tabela) return;
@@ -554,7 +529,7 @@ function carregarLivroCautelas() {
                 <td class="p-3">${c.militar}</td>
                 <td class="p-3">${c.material} (${c.qtd})</td>
                 <td class="p-3">${c.destino}</td>
-                <td class="p-3 font-semibold ${baixado ? 'text-green-700' : 'text-yellow-600'}">${baixado ? '✅ Descautelado em ' + c.dataDescautela.split('-').reverse().join('/') : 'Em Cautela'}</td>
+                <td class="p-3 font-semibold ${baixado ? 'text-green-700' : 'text-yellow-600'}">${baixado ? '✅ ' + c.dataDescautela.split('-').reverse().join('/') : 'Em Cautela'}</td>
                 <td class="p-3">${!baixado ? `<button onclick="abrirModalDescautela(${c.id})" class="bg-blue-600 text-white px-2 py-1 rounded text-xs">Descautelar</button>` : '<span class="text-xs text-green-700 font-bold">Finalizado</span>'}</td>
             </tr>
         `;
@@ -604,9 +579,8 @@ function salvarNovaCautela() {
     let destino = document.getElementById('caut-destino').value.trim();
     if (!material || !qtd || !destino) { alert("Preencha tudo."); return; }
     livroCautelas.push({ id: Date.now(), dataCautela, militar, material, qtd, destino, dataDescautela: "" });
-    localStorage.setItem('po_cautelas', JSON.stringify(livroCautelas));
+    db.ref('livroCautelas').set(livroCautelas);
     document.getElementById('modal-cautela').remove();
-    carregarLivroCautelas();
     alert("Salvo!");
 }
 
@@ -614,7 +588,7 @@ function carregarConsumo() {
     let tabela = document.getElementById('tabela-consumo');
     if (!tabela) return;
     listaConsumo = listaConsumo.filter(item => item.qtd > 0);
-    localStorage.setItem('po_consumo', JSON.stringify(listaConsumo));
+    db.ref('listaConsumo').set(listaConsumo);
     if (listaConsumo.length === 0) { tabela.innerHTML = '<tr><td colspan="3" class="p-4 text-center text-gray-500 text-sm">Nenhum consumo.</td></tr>'; return; }
     tabela.innerHTML = listaConsumo.map(m => `
         <tr class="border-b text-sm">
@@ -637,7 +611,7 @@ function carregarEmpenhos() {
             <td class="p-3 font-medium">${e.empresa}</td>
             <td class="p-3 text-gray-600">${e.email || '-'}<br><span class="text-xs text-gray-400">${e.contato || ''}</span></td>
             <td class="p-3">${e.nc}</td>
-            <td class="p-3"><input type="text" value="${e.situacao || ''}" onchange="atualizarSituacaoEmpenho(${e.id}, this.value)" class="w-full p-1.5 border rounded text-xs bg-white font-medium text-amber-700"/></td>
+            <td class="p-3"><input type="text" value="${e.situacao || ''}" onchange="atualizarSituacaoEmpenho(${e.id}, this.value)" class="w-full p-1.5 border rounded text-xs bg-white text-amber-700"/></td>
             <td class="p-3"><button onclick="removerEmpenho(${e.id})" class="bg-red-600 text-white px-2.5 py-1 rounded text-xs">Excluir</button></td>
         </tr>
     `).join('');
@@ -645,14 +619,13 @@ function carregarEmpenhos() {
 
 function atualizarSituacaoEmpenho(id, novaSit) {
     let emp = listaEmpenhos.find(item => item.id === id);
-    if (emp) { emp.situacao = novaSit; localStorage.setItem('po_empenhos', JSON.stringify(listaEmpenhos)); alert("Situação atualizada!"); }
+    if (emp) { emp.situacao = novaSit; db.ref('listaEmpenhos').set(listaEmpenhos); }
 }
 
 function removerEmpenho(id) {
     if (confirm("Excluir empenho?")) {
         listaEmpenhos = listaEmpenhos.filter(item => item.id !== id);
-        localStorage.setItem('po_empenhos', JSON.stringify(listaEmpenhos));
-        carregarEmpenhos();
+        db.ref('listaEmpenhos').set(listaEmpenhos);
     }
 }
 
@@ -664,7 +637,7 @@ function carregarPermanentes() {
         <tr class="border-b text-sm">
             <td class="p-3 font-medium">${m.nome}</td>
             <td class="p-3">${m.qtd}</td>
-            <td class="p-3"><input type="text" value="${m.status || 'Operacional'}" onchange="atualizarStatusPermanente(${m.id}, this.value)" class="w-full p-1 border rounded text-xs bg-white text-blue-700"/></td>
+            <td class="p-3"><input type="text" value="${m.status || 'Operacional'}" onchange="atualizarStatusPermanente(${m.id}, this.value)" class="w-full p-1 border rounded text-xs"/></td>
             <td class="p-3"><button onclick="removerPermanente(${m.id})" class="bg-red-600 text-white px-2.5 py-1 rounded text-xs">Excluir</button></td>
         </tr>
     `).join('');
@@ -672,14 +645,13 @@ function carregarPermanentes() {
 
 function atualizarStatusPermanente(id, status) {
     let m = listaPermanentes.find(item => item.id === id);
-    if (m) { m.status = status; localStorage.setItem('po_permanentes', JSON.stringify(listaPermanentes)); alert("Status atualizado!"); }
+    if (m) { m.status = status; db.ref('listaPermanentes').set(listaPermanentes); }
 }
 
 function removerPermanente(id) {
     if (confirm("Excluir permanente?")) {
         listaPermanentes = listaPermanentes.filter(item => item.id !== id);
-        localStorage.setItem('po_permanentes', JSON.stringify(listaPermanentes));
-        carregarPermanentes();
+        db.ref('listaPermanentes').set(listaPermanentes);
     }
 }
 
@@ -700,7 +672,7 @@ function abrirModalAdicionarItemMaterial() {
                 <div id="campos-material" class="space-y-2 hidden">
                     <input type="text" id="mat-nome" placeholder="Nome do Material" class="w-full p-2 border rounded text-sm"/>
                     <input type="number" id="mat-qtd" placeholder="Quantidade" class="w-full p-2 border rounded text-sm"/>
-                    <input type="text" id="mat-status" placeholder="Status (Ex: Operacional / Baixado)" class="w-full p-2 border rounded text-sm hidden"/>
+                    <input type="text" id="mat-status" placeholder="Status (Ex: Operacional)" class="w-full p-2 border rounded text-sm hidden"/>
                 </div>
                 <button onclick="salvarNovoItemMaterial()" class="bg-amber-500 text-white px-4 py-2 rounded text-xs font-bold w-full">Salvar</button>
             </div>
@@ -726,8 +698,7 @@ function salvarNovoItemMaterial() {
         let situacao = document.getElementById('emp-situacao').value.trim();
         if (!empresa || !nc) { alert("Preencha empresa e NC."); return; }
         listaEmpenhos.push({ id: Date.now(), empresa, email, contato, nc, situacao });
-        localStorage.setItem('po_empenhos', JSON.stringify(listaEmpenhos));
-        carregarEmpenhos();
+        db.ref('listaEmpenhos').set(listaEmpenhos);
     } else {
         let nome = document.getElementById('mat-nome').value.trim();
         let qtd = parseInt(document.getElementById('mat-qtd').value);
@@ -735,22 +706,16 @@ function salvarNovoItemMaterial() {
         if (!nome || isNaN(qtd)) { alert("Preencha tudo."); return; }
         if (tipo === 'consumo') {
             listaConsumo.push({ id: Date.now(), nome, qtd });
-            localStorage.setItem('po_consumo', JSON.stringify(listaConsumo));
-            carregarConsumo();
+            db.ref('listaConsumo').set(listaConsumo);
         } else {
             listaPermanentes.push({ id: Date.now(), nome, qtd, status });
-            localStorage.setItem('po_permanentes', JSON.stringify(listaPermanentes));
-            carregarPermanentes();
+            db.ref('listaPermanentes').set(listaPermanentes);
         }
     }
     document.getElementById('modal-add-mat').remove();
-    alert("Salvo!");
 }
 
 window.onload = function() {
-    if (localStorage.getItem('po_usuario')) {
-        usuarioLogado = JSON.parse(localStorage.getItem('po_usuario'));
-    }
     atualizarTopoLogin();
     carregarMissoes();
 };
